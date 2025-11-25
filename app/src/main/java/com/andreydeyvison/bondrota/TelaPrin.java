@@ -1,9 +1,11 @@
 package com.andreydeyvison.bondrota;
 
+import android.content.Context;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -12,6 +14,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.os.Looper;
+import android.preference.PreferenceManager;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -32,8 +35,18 @@ import com.google.firebase.database.ServerValue;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+
+import org.osmdroid.api.IMapController;
+import org.osmdroid.config.Configuration;
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider;
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
 
 public class TelaPrin extends AppCompatActivity {
 
@@ -66,14 +79,39 @@ public class TelaPrin extends AppCompatActivity {
         setContentView(R.layout.activity_tela_prin);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0);
             return insets;
         });
 
         //Mostra localização no mapa, sem o fire base
 
+        // Pega a política de usuário
+        Context context = getApplicationContext();
+        Configuration.getInstance().load(context, PreferenceManager.getDefaultSharedPreferences(context));
+
+        //Inicializando a MapView
+        map = findViewById(R.id.mapView);
+        map.setTileSource(TileSourceFactory.MAPNIK); // Define o provedor de tiles
+
+        // Configurações básicas do mapa
+        map.setBuiltInZoomControls(true); // Controles de zoom
+        map.setMultiTouchControls(true); // Zoom por toque
+
+        // Adiciona o Overlay de Localização
+        GpsMyLocationProvider locationProvider = new GpsMyLocationProvider(context);
+        myLocationOverlay = new MyLocationNewOverlay(locationProvider, map);
 
 
+        map.getOverlays().add(myLocationOverlay);
+
+        // Defina uma localização padrão
+        IMapController mapController = map.getController();
+        mapController.setZoom(16.0);
+        GeoPoint startPoint = new GeoPoint(-23.5505, -46.6333); // São Paulo
+        mapController.setCenter(startPoint);
+
+        //Verifica as permissões para a funcionalidade completa do mapa
+        checkPermissionsForMapAndLocation();
 
 
         //--------------------------------
@@ -92,16 +130,16 @@ public class TelaPrin extends AppCompatActivity {
 
         databaseReference = FirebaseDatabase.getInstance().getReference("rotas_ativas");
 
-        // 2. Inicializa o Fused Location Provider
+        // Inicializa o Fused Location Provider
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
 
-        // 3. Configurações da Requisição de Localização
+        // Configurações da Requisição de Localização
         setupLocationRequest();
 
-        // 4. Configura o Callback que receberá as atualizações de localização
+        // Configura o Callback que receberá as atualizações de localização
         setupLocationCallback();
 
-        // 5. Configura o Botão
+        // Configura o Botão
         botaoPrin.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -114,7 +152,7 @@ public class TelaPrin extends AppCompatActivity {
         });
     }
 
-    /** Configura os parâmetros de requisição de localização (frequência e precisão) */
+    // Configura os parâmetros de requisição de localização (frequência e precisão)
     private void setupLocationRequest() {
         locationRequest = LocationRequest.create();
         locationRequest.setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY); // Alta precisão (GPS)
@@ -122,7 +160,7 @@ public class TelaPrin extends AppCompatActivity {
         locationRequest.setFastestInterval(2000); // Intervalo mais rápido para outras apps
     }
 
-    /** Define o que fazer quando uma nova localização é recebida */
+    // Define o que fazer quando uma nova localização é recebida
     private void setupLocationCallback() {
         locationCallback = new LocationCallback() {
             @Override
@@ -135,9 +173,9 @@ public class TelaPrin extends AppCompatActivity {
         };
     }
 
-    /** Inicia a transmissão da localização */
+    // Inicia a transmissão da localização
     private void startLocationTransmission() {
-        // 1. Verifica Permissões
+        // Verifica Permissões
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             // Se a permissão não foi dada, solicita ao usuário
             ActivityCompat.requestPermissions(this,
@@ -146,7 +184,7 @@ public class TelaPrin extends AppCompatActivity {
             return;
         }
 
-        // 2. Inicia as Atualizações
+        // Inicia as Atualizações
         fusedLocationClient.requestLocationUpdates(locationRequest,
                 locationCallback,
                 Looper.getMainLooper());
@@ -157,7 +195,7 @@ public class TelaPrin extends AppCompatActivity {
         Log.d(TAG, "Transmissão iniciada para o Motorista ID: " + motoristaId);
     }
 
-    /** Para a transmissão da localização */
+    // Para a transmissão da localização
     private void stopLocationTransmission() {
         // 1. Remove o listener de localização do Fused Location Provider
         fusedLocationClient.removeLocationUpdates(locationCallback);
@@ -172,7 +210,7 @@ public class TelaPrin extends AppCompatActivity {
     }
 
 
-    /** Envia as coordenadas para o nó específico do motorista no Firebase */
+    // Envia as coordenadas para o nó específico do motorista no Firebase
     private void sendLocationToFirebase(Location location) {
         if (!isTransmitting) {
             return; // Não envia se a transmissão estiver desligada
@@ -185,7 +223,7 @@ public class TelaPrin extends AppCompatActivity {
         locationUpdate.put("timestamp", ServerValue.TIMESTAMP); // Timestamp do Servidor Firebase
 
         // Define o valor no nó específico do motorista
-        databaseReference.child(motoristaId).setValue(locationUpdate)
+        databaseReference.child(motoristaId).setValue(locationUpdate) //motoristaId é o cpf do motorista
                 .addOnSuccessListener(aVoid -> {
                     Log.i(TAG, "Localização enviada: Lat=" + location.getLatitude() + ", Lng=" + location.getLongitude());
                 })
@@ -194,10 +232,80 @@ public class TelaPrin extends AppCompatActivity {
                 });
     }
 
-    /** Trata o resultado da solicitação de permissão */
+
+    //----------------------------------------
+
+    // Metodos para o Mapa:
+    private void checkPermissionsForMapAndLocation() {
+        // Permissões necessárias: WRITE_EXTERNAL_STORAGE (para cache de tiles) e ACCESS_FINE_LOCATION
+        final String[] permissions = new String[]{
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+        };
+
+        // Solicita as permissões usando o método utilitário do osmdroid
+        requestPermissionsIfNecessary(permissions);
+    }
+
+    // Utilitário de permissões do osmdroid
+    private void requestPermissionsIfNecessary(String[] permissions) {
+        List<String> permissionsToRequest = new ArrayList<>();
+        for (String permission : permissions) {
+            if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+                // Permissão não concedida, adicione à lista de solicitação
+                permissionsToRequest.add(permission);
+            }
+        }
+        if (!permissionsToRequest.isEmpty()) {
+            ActivityCompat.requestPermissions(this,
+                    permissionsToRequest.toArray(new String[0]),
+                    REQUEST_PERMISSIONS_REQUEST_CODE);
+        } else {
+            // Se as permissões já estiverem concedidas, ative o meu local
+            activateMyLocation();
+        }
+    }
+
+    // Ativa a camada de 'Meu Local' e centraliza o mapa (se já não estiver centralizado)
+    private void activateMyLocation() {
+        if (myLocationOverlay != null) {
+            myLocationOverlay.enableMyLocation();
+            myLocationOverlay.enableFollowLocation(); // O mapa segue sua localização
+
+            // Centraliza o mapa na primeira localização
+            if (myLocationOverlay.isMyLocationEnabled() && myLocationOverlay.getLastFix() != null) {
+                GeoPoint lastFix = new GeoPoint(myLocationOverlay.getLastFix());
+                map.getController().animateTo(lastFix);
+            }
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        // Primeiro, chama a implementação original para lidar com a permissão de transmissão
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+
+        // rata o resultado das permissões do osmdroid
+        if (requestCode == REQUEST_PERMISSIONS_REQUEST_CODE) {
+            // Verifica se a permissão de localização foi concedida
+            boolean locationGranted = false;
+            for (int i = 0; i < permissions.length; i++) {
+                if (permissions[i].equals(Manifest.permission.ACCESS_FINE_LOCATION) && grantResults[i] == PackageManager.PERMISSION_GRANTED) {
+                    locationGranted = true;
+                }
+            }
+
+            if (locationGranted) {
+                activateMyLocation();
+            } else {
+                Toast.makeText(this, "Permissão de localização negada para o mapa.", Toast.LENGTH_LONG).show();
+            }
+
+            // Revalida o mapa após a concessão/negação de permissões
+            map.invalidate();
+        }
+
+        // Trata o resultado das permissões de transmissão (seu código original)
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 // Permissão concedida, inicia a transmissão
@@ -208,17 +316,40 @@ public class TelaPrin extends AppCompatActivity {
                 botaoPrin.setText("Começar Transmissão");
             }
         }
+
     }
 
-    // Boa prática: Parar a transmissão quando o app for destruído
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Recarrega o mapa e a localização
+        map.onResume();
+        if (myLocationOverlay != null) {
+            myLocationOverlay.enableMyLocation();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Pausa o mapa e a localização
+        map.onPause();
+        if (myLocationOverlay != null) {
+            myLocationOverlay.disableMyLocation();
+        }
+    }
+
+    // Para de trasnmitir/mostrar quando fechar o app
     @Override
     protected void onDestroy() {
         super.onDestroy();
         if (isTransmitting) {
             stopLocationTransmission();
         }
+        if (map != null) {
+            map.onDetach();
+        }
     }
+
+
 }
-
-
-
