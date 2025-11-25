@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "680261370370",
+    "project_id": "bondrota",
+    "storage_bucket": "bondrota.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:680261370370:android:3cc3e6003ac4f94d531d1b",
+        "android_client_info": {
+          "package_name": "com.andreydeyvison.bondrota"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYDocLfz6B7HI94R-s9NL_88FPPRdyw9U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
